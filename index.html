@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https:; worker-src 'self' blob:; frame-src 'self' https://www.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimoPos Editor</title>
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="logo-192.png">
+<meta name="theme-color" content="#6a35e8">
+<meta name="claude:search" content="SimoPos is a phone-friendly video editor. Import videos, split, trim, reorder, change speed, rotate and flip, then export a new video. Videos stay on your device.">
+<style>
+html{color-scheme:light}
+:root{--bg:#f1e6d0;--card:#fbf5e8;--ink:#2a2016;--mute:#695b46;--line:#d8c6a3;--a:#6a35e8;--b:#ff6a3d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:12px}h1{font-size:20px;margin:0 0 10px;display:flex;gap:8px;align-items:center}
+button,select,.btn{font:inherit;color:var(--cardink,var(--ink));background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:10px;min-height:44px}
+button:disabled{opacity:.4}.pri{background:var(--a);border-color:var(--a);color:var(--on,#fff);font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}.row>*{flex:1 1 auto}
+canvas,#result video{display:block;margin:auto;max-width:100%;max-height:45vh;background:#000;border-radius:12px}
+input[type=range]{width:100%}input[type=file]{display:none}
+[hidden]{display:none!important}[aria-pressed=true]{border:2px solid var(--b)}
+input[type=text]{font:inherit;color:var(--cardink,var(--ink));background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:10px;width:100%;min-height:44px}
+#texts{display:grid;gap:4px}#texts button{text-align:left}label.s{display:flex;gap:8px;align-items:center}label.s span{flex:0 0 90px}
+#line{display:flex;gap:4px;overflow-x:auto;padding:4px 0;min-height:64px}
+#line button{flex:0 0 auto;text-align:left;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#line button[aria-pressed=true]{border:2px solid var(--b)}
+#msg{color:var(--mute);min-height:2.8em}
+#tracks{overflow-x:auto;margin:6px 0;border:1px solid var(--line);border-radius:var(--r,10px);background:var(--card)}
+.lanes{position:relative;padding:2px 0}.lane{position:relative;height:40px;border-bottom:1px solid var(--line)}
+.lane::after{content:attr(data-label);position:sticky;left:4px;float:left;font-size:10px;color:var(--mute);pointer-events:none;position:sticky;z-index:3}
+.blk{position:absolute;top:13px;height:25px;min-height:0;padding:0 6px;border-radius:6px;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;color:#fff;border:0;z-index:1}
+.blk.v{background:#6a35e8}.blk.o{background:#0f7b6c}.blk.t{background:#a8501c}.blk.n{background:#8a3d76}.blk.m{background:#3d6b2f}
+.blk[aria-pressed=true]{border:3px solid var(--b)}.movable{touch-action:none;cursor:grab}
+.head{position:absolute;top:0;bottom:0;width:2px;background:var(--b);pointer-events:none;z-index:2}
+/* one screen: preview and tabs stay put, only the chosen tab shows */
+main{height:100vh;height:100dvh;min-height:540px;display:flex;flex-direction:column;padding:8px 10px}
+main>*{flex:0 0 auto}h1{font-size:17px;margin:0 0 6px}h1 img{width:24px;height:24px}
+canvas{max-height:var(--pv,28vh)}main>.row{margin:2px 0}
+nav{display:grid;grid-template-columns:repeat(var(--cols,6),1fr);gap:4px;margin:4px 0}
+nav button{min-height:calc(var(--h,40px) - 4px);padding:4px 0;font-size:calc(var(--fs,14px) - 2px)}
+#msg{min-height:0;font-size:12px;line-height:1.3;max-height:2.6em;overflow:auto}
+#panels{flex:1 1 0;min-height:0;overflow-y:auto;border-top:1px solid var(--line)}
+#panels .row{margin:5px 0;gap:5px}#panels button,#panels select,#panels .btn{min-height:var(--h,40px);padding:6px 8px;font-size:var(--fs,14px)}
+#panels input[type=text]{min-height:40px;padding:6px 8px}
+#panels .four>*{flex:1 1 0;padding:6px 2px}
+#panels #line{min-height:48px;margin-top:4px}#panels #line button{min-height:40px}
+#panels #result video{max-height:22vh}.hint{font-size:12px;color:var(--mute)}
+#panels .blk{min-height:0;padding:0 6px;font-size:12px}
+.item{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.pick{display:flex;flex:1;gap:6px;align-items:center;min-width:0}video.peek,audio.peek{width:100%;max-height:30vh}.item span{flex:1;min-width:0;overflow-wrap:anywhere}.item input{width:22px;height:22px;flex:0 0 auto}
+#found{max-height:180px;overflow-y:auto}textarea{font:inherit;font-size:14px;width:100%;color:var(--cardink,var(--ink));background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:8px}
+#vscreen{max-height:26vh;width:100%;object-fit:contain}#wview{max-height:30vh;display:block;margin:auto;max-width:100%}#wview[hidden]{display:none}[data-go][aria-pressed=true],[data-vj][aria-pressed=true]{border-color:var(--b);border-width:2px}
+#sticker{width:160px;height:160px;display:block;margin:6px auto;border:1px dashed var(--line)}.emo button{flex:1;padding:4px 0!important;font-size:20px!important}#sounds button{flex:1 1 22%}#sface{max-width:80px;text-align:center}input[type=color]{width:56px;height:40px;border:0;background:none}
+.subs{display:grid!important;grid-template-columns:repeat(3,1fr)}#akey,#cpass{width:100%;min-height:40px;margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r,10px);background:var(--card);color:var(--ink)}#alog p{white-space:pre-wrap;margin:6px 0;padding:8px;border-radius:var(--r,10px);background:var(--card);border:1px solid var(--line);font-size:14px}#alog .msg-me{margin-left:40px;border-color:var(--b)}
+h1 #styletab{margin-left:auto;min-height:32px;padding:2px 10px;font-size:13px;font-weight:400}
+#alog p,#akey{color:var(--cardink,var(--ink))}.src{display:block;font-size:13px;color:var(--ink);margin:4px 0;overflow-wrap:anywhere}iframe.chips{width:100%;height:60px;border:0}
+.hit{display:block;width:100%;text-align:left;margin:5px 0}.hit span{display:block;font-size:12px;color:var(--mute)}#itext{white-space:pre-wrap;font-size:var(--fs,14px)}#ititle{margin:8px 0 4px}
+main.roomy>#view,main.roomy>#seek,main.roomy>#view~.row{display:none}
+#pframe{width:100%;height:42vh;border:1px solid var(--line);border-radius:var(--r,10px)}a.btn{display:block;text-align:center;text-decoration:none;margin:6px 0}#kwhat{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+</style></head><body><main>
+<h1><img src="logo-192.png" alt="" width="24" height="24">SimoPos<button data-tab="style" aria-pressed="false" id="styletab">🎨 Style</button></h1>
+<canvas id="view" width="640" height="360" aria-label="Video preview"></canvas>
+<input id="seek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Playhead">
+<div class="row"><button id="play" class="pri">Play</button><span id="time">0.0 / 0.0 s</span>
+<button id="undo">Undo</button><button id="redo">Redo</button></div>
+<nav><button data-tab="edit" aria-pressed="true">Edit</button><button data-tab="clip" aria-pressed="false">Clip</button><button data-tab="look" aria-pressed="false">Look</button><button data-tab="text" aria-pressed="false">Text</button><button data-tab="music" aria-pressed="false">Music</button><button data-tab="fx" aria-pressed="false">Effects</button><button data-tab="layer" aria-pressed="false">Layer</button><button data-tab="tools" aria-pressed="false">Tools</button><button data-tab="time" aria-pressed="false">Timeline</button><button data-tab="export" aria-pressed="false">Export</button><button data-tab="lib" aria-pressed="false">Library</button><button data-tab="studio" aria-pressed="false">Studio</button></nav>
+<div id="msg" role="status">Add a video or photo to begin. Your files stay on this device.</div>
+<div id="panels">
+<div data-panel="edit">
+<div id="line" aria-label="Timeline"></div>
+<div class="row"><label class="btn pri" role="button" tabindex="0" id="addl">+ Video or photo<input id="file" type="file" accept="video/*,image/*" multiple></label>
+<button id="split">Split here</button></div>
+<div class="row four"><button id="start">Start here</button><button id="end">End here</button><button id="back">◀ Frame</button><button id="fwd">Frame ▶</button></div>
+<div class="row"><button id="left" aria-label="Move clip earlier">◀ Move</button><button id="right" aria-label="Move clip later">Move ▶</button><button id="dup">Copy</button><button id="del">Delete</button></div>
+</div>
+<div data-panel="clip" hidden>
+<div class="row"><select id="speed" aria-label="Clip speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option></select><button id="rot">Rotate</button><button id="flip">Flip</button><select id="vol" aria-label="Clip volume"><option value="1">Sound 100%</option><option value="0.5">Sound 50%</option><option value="0">Muted</option><option value="1.5">Sound 150%</option><option value="2">Sound 200%</option></select></div>
+<div class="row"><button id="reverse" aria-pressed="false">Reverse</button><select id="tone" aria-label="Sound style"><option value="none">Normal sound</option><option value="voice">Clearer voice</option><option value="bass">More bass</option><option value="hiss">Reduce hiss</option><option value="hum">Reduce hum and wind</option></select></div>
+<div class="row"><button id="freeze">Freeze frame</button><button id="shorter">Photo −1s</button><button id="longer">Photo +1s</button></div>
+<div class="row"><button id="autoedit">✨ Auto edit (transitions and music)</button></div>
+</div>
+<div data-panel="look" hidden>
+<label class="s"><span>Brightness</span><input id="brightness" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+<label class="s"><span>Contrast</span><input id="contrast" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+<label class="s"><span>Colour</span><input id="saturation" type="range" min="0" max="2" step="0.1" value="1"></label>
+<label class="s"><span>Cool–warm</span><input id="warmth" type="range" min="-1" max="1" step="0.1" value="0"></label>
+<div class="row"><button id="mono">Black and white</button><button id="normal">Reset colour</button></div>
+<div class="row"><button id="fadeIn" aria-pressed="false">Fade in</button><button id="fadeOut" aria-pressed="false">Fade out</button></div>
+<div id="nofilter" hidden>This browser cannot adjust colour. Fades still work.</div>
+</div>
+<div data-panel="text" hidden>
+<input id="words" type="text" maxlength="200" placeholder="Type a title or caption" aria-label="Text">
+<div class="row"><select id="pos" aria-label="Text position"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select>
+<select id="tstyle" aria-label="Text style"><option value="outline">Caption</option><option value="box">Boxed</option><option value="title">Big title</option><option value="sticker">Sticker (emoji)</option></select>
+<button id="tadd" class="pri">Add at playhead</button></div>
+<div id="texts"></div>
+<div class="row"><button id="tsave">Update</button><button id="tstart">Start here</button><button id="tend">End here</button><button id="tdel">Delete</button></div>
+</div>
+<div data-panel="fx" hidden>
+<div class="row"><select id="effect" aria-label="Visual effect"><option value="none">No visual effect</option></select></div>
+<div class="row"><button id="fxprev">◀ Previous</button><button id="fxrand">Surprise me</button><button id="fxnext">Next ▶</button></div>
+<div class="row"><select id="effect2" aria-label="Second effect"><option value="none">+ 2nd effect</option></select><select id="effect3" aria-label="Third effect"><option value="none">+ 3rd effect</option></select></div>
+<div class="row"><input id="mixname" type="text" maxlength="40" placeholder="Name my effect" aria-label="Effect name"><button id="mixsave" class="pri">Save</button></div>
+<div class="row"><select id="mymix" aria-label="My effects"></select><button id="mixdel">Delete</button></div>
+<div class="row"><button id="mixshare">Send my pack</button><label class="btn" role="button">Import pack<input id="mixfile" type="file" accept=".txt,.json,text/plain,application/json"></label></div>
+<div class="row"><button id="dissolve" aria-pressed="false">Dissolve into clip</button><select id="zoom" aria-label="Slow zoom"><option value="none">No zoom</option><option value="in">Slow zoom in</option><option value="out">Slow zoom out</option></select></div>
+<div class="row"><select id="key" aria-label="Screen removal"><option value="none">No screen removal</option><option value="green">Remove green screen</option><option value="blue">Remove blue screen</option></select></div>
+<div class="row"><label class="btn" role="button">Screen background<input id="bfile" type="file" accept="image/*"></label><button id="bdel">Black background</button></div>
+<div class="row"><label class="btn" role="button">Add logo<input id="lfile" type="file" accept="image/*"></label><select id="corner" aria-label="Logo corner"><option value="tr">Top right</option><option value="tl">Top left</option><option value="br">Bottom right</option><option value="bl">Bottom left</option></select><button id="ldel">Remove logo</button></div>
+<div id="pics"></div>
+</div>
+<div data-panel="layer" hidden>
+<div class="row"><label class="btn" role="button">Add picture or video on top<input id="ofile" type="file" accept="video/*,image/*"></label><button id="odel">Remove layer</button></div>
+<div id="oname">No second layer.</div>
+<label class="s"><span>Left–right</span><input id="ox" type="range" min="0" max="1" step="0.05" value="0.75"></label>
+<label class="s"><span>Up–down</span><input id="oy" type="range" min="0" max="1" step="0.05" value="0.25"></label>
+<label class="s"><span>Size</span><input id="osize" type="range" min="0.1" max="1" step="0.05" value="0.35"></label>
+<div class="row"><button id="ofrom">Place here</button><button id="oto">Move to here by the end</button></div>
+<div class="row"><button id="track">Follow an object</button></div>
+<div class="row"><button id="ostart">Appear at playhead</button><button id="oend">Leave at playhead</button><select id="oshape" aria-label="Layer shape"><option value="rounded">Rounded</option><option value="circle">Circle</option><option value="square">Square</option></select></div>
+</div>
+<div data-panel="tools" hidden>
+<b>Hide a spot (date stamp, sticker, object)</b>
+<div class="row"><select id="ehow" aria-label="How to hide"><option value="none">Off</option><option value="blur">Blur it</option><option value="fill">Fill from around</option></select></div>
+<label class="s"><span>Left–right</span><input id="ex" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="Left–right"></label>
+<label class="s"><span>Up–down</span><input id="ey" type="range" min="0" max="1" step="0.01" value="0.9" aria-label="Up–down"></label>
+<label class="s"><span>Width</span><input id="ew" type="range" min="0.05" max="1" step="0.01" value="0.25" aria-label="Width"></label>
+<label class="s"><span>Height</span><input id="eh" type="range" min="0.05" max="1" step="0.01" value="0.12" aria-label="Height"></label>
+<div class="hint">Use it on your own videos. The spot stays in one place.</div>
+<div class="row"><button id="silence">Remove quiet parts</button><button id="scenes">Split at scene changes</button><button id="auto">Auto colour</button></div>
+<div class="row"><button id="shot">Frame as picture</button><button id="wav">Take out sound</button></div>
+<div class="row"><label class="btn" role="button">Import captions<input id="srtin" type="file" accept=".srt,.txt"></label><button id="srtout">Export captions</button></div>
+<div class="row"><button id="backup">Back up edits</button><label class="btn" role="button">Restore backup<input id="restore" type="file" accept=".json,application/json"></label></div>
+</div>
+<div data-panel="music" hidden>
+<div class="row"><select id="style" aria-label="Music style"><option value="happy">Happy</option><option value="calm">Calm</option><option value="dramatic">Dramatic</option><option value="dance">Dance</option></select><button id="usemusic" class="pri">Add built-in music</button></div>
+<div class="row"><label class="btn" role="button">Choose music<input id="mfile" type="file" accept="audio/*"></label><button id="mdel">Remove music</button></div>
+<div id="mname">No music yet.</div>
+<div class="row"><label class="btn" role="button">Add voice-over<input id="vfile" type="file" accept="audio/*"></label><button id="vhere">Voice starts here</button><button id="vdel">Remove voice</button></div>
+<div id="vname">No voice-over.</div>
+<label class="s"><span>Music volume</span><input id="mvol" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+</div>
+<div data-panel="time" hidden>
+<div id="tracks" aria-label="Tracks" hidden></div>
+<div class="hint">Drag captions, voice or the top layer. Tap a clip to select it.</div>
+</div>
+<div data-panel="lib" hidden>
+<div class="row"><input id="lwords" type="text" placeholder="Search free videos or audio" aria-label="Search words"><select id="lkind" aria-label="Kind"><option value="video">Videos</option><option value="audio">Audio</option></select><button id="lfind" class="pri">Search</button></div>
+<div class="row"><select id="lsize" aria-label="Download size"><option value="0">Original size</option><option value="480">Smaller (480p)</option><option value="240">Smallest (240p)</option></select></div>
+<div id="findbar" hidden><div class="row"><button id="lall">Tick all</button><button id="lmore">More results</button><button id="lget" class="pri">Download selected (0)</button></div></div>
+<div id="found"></div>
+<textarea id="llinks" rows="2" placeholder="Or paste direct file links, one per line" aria-label="Links"></textarea>
+<div class="row"><button id="lpaste">Download links</button></div>
+<div id="lcount" class="hint"></div>
+<div id="saved"></div>
+</div>
+<div data-panel="studio" hidden>
+<div class="row subs"><button data-go="convert" aria-pressed="true">Convert</button><button data-go="wall" aria-pressed="false">Wallpaper</button><button data-go="dj" aria-pressed="false">DJ</button><button data-go="vj" aria-pressed="false">VJ</button><button data-go="send" aria-pressed="false">Send</button><button data-go="ai" aria-pressed="false">AI</button><button data-go="info" aria-pressed="false">Info</button><button data-go="maps" aria-pressed="false">Maps</button><button data-go="check" aria-pressed="false">Check file</button></div>
+<div id="sresult" class="row"></div>
+<div data-sub="maps" hidden>
+<div class="row"><input id="pwords" type="text" placeholder="Place, e.g. Jinja, Uganda" aria-label="Place"><button id="pfind" class="pri">Find</button><button id="phere">Where am I?</button></div>
+<div id="pmap" hidden><iframe id="pframe" title="Map" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+<a id="psat" class="btn pri" target="_blank" rel="noopener noreferrer" hidden>🛰 Satellite view (Google Maps)</a>
+<div id="plist"></div>
+<div class="hint">Map © OpenStreetMap contributors. Needs internet.</div>
+</div>
+<div data-sub="check" hidden>
+<div class="row"><label class="btn pri" role="button">Choose a file to check<input id="kfile" type="file"></label></div>
+<div id="kresult" hidden><div id="kwhat"></div><a id="kvt" class="btn" target="_blank" rel="noopener noreferrer">Ask many virus scanners (VirusTotal)</a></div>
+<div class="hint">A first check, not an anti-virus. Keep Google Play Protect on.</div>
+</div>
+<div data-sub="info" hidden>
+<div class="row"><input id="iwords" type="text" placeholder="Medicine, tech, anything" aria-label="What to look up"><button id="ifind" class="pri">Search</button></div>
+<div class="row"><select id="ilang" aria-label="Language"><option value="en">English</option><option value="sw">Kiswahili</option><option value="lg">Luganda</option><option value="fr">Français</option><option value="ar">العربية</option></select><button id="isaved">Saved pages</button></div>
+<div id="ilist"></div>
+<div id="ipage" hidden>
+<div class="row"><button id="iback">◀ Back</button><button id="ispeak">🔊 Read / stop</button><button id="isave">Save for offline</button></div>
+<h3 id="ititle" dir="auto"></h3><div id="itext" dir="auto"></div>
+<a id="ilink" class="src" target="_blank" rel="noopener noreferrer">From Wikipedia (CC BY-SA). Open the full page</a>
+</div>
+<div class="hint">Free, no key. Anyone can edit Wikipedia, so check health facts with a health worker.</div>
+</div>
+<div data-sub="ai" hidden>
+<div class="row"><input id="gtext" type="text" placeholder="Search anything" aria-label="Google search words"><button id="agoogle">Open in Google</button></div>
+<div id="asetup">
+<div>1. Open <b>aistudio.google.com/apikey</b> and sign in.<br>2. Create a free API key and copy it.<br>3. Paste it here. Do not share it with anyone.</div>
+<input id="akey" type="password" placeholder="Paste your key" aria-label="API key" autocomplete="off">
+<div class="row"><button id="asave" class="pri">Save key</button></div>
+<div class="hint">The key stays on this phone. On the free plan Google may use what you type, so keep private things out.</div>
+</div>
+<div class="row"><button id="csave">Save chat</button><button id="anew">New chat</button><button id="cshow">Saved chats</button></div>
+<div id="cbox" hidden>
+<div id="cspace" class="hint"></div>
+<div class="row"><input id="cpass" type="password" placeholder="Password for chats" aria-label="Chat password" autocomplete="off"><button id="clockit">Lock with password</button><button id="cunlock" class="pri" hidden>Unlock</button></div>
+<div id="clist"></div>
+<div class="row"><button id="cwipe">Delete all chats</button><button id="cpages">Delete saved pages</button></div>
+</div>
+<div id="achat" hidden>
+<div class="row"><button data-ask="Suggest 3 short captions for my video and offer to add the best one">Captions</button><button data-ask="Give me video ideas I can film with my phone today">Ideas</button><button data-ask="Make my video look and feel better with suitable edits">Improve video</button></div>
+<div id="alog"></div>
+<textarea id="atext" rows="2" placeholder="Ask about anything, or say what to edit" aria-label="Message to AI"></textarea>
+<div class="row"><button id="asend" class="pri">Edit my video</button><button id="aworld" class="pri">Ask anything</button><button id="aforget">Remove key</button></div>
+</div>
+</div>
+<div data-sub="send" hidden>
+<textarea id="mtext" rows="2" placeholder="Type a message" aria-label="Message"></textarea>
+<div class="row emo"><button data-emo>😀</button><button data-emo>😂</button><button data-emo>😍</button><button data-emo>🙏</button><button data-emo>🔥</button><button data-emo>🎉</button><button data-emo>👍</button><button data-emo>❤️</button></div>
+<div class="row"><button id="msend" class="pri">Send message</button></div>
+<b>Sticker / emoji maker</b>
+<canvas id="sticker" width="512" height="512" aria-label="Sticker preview"></canvas>
+<div class="row"><input id="sface" type="text" maxlength="8" value="😎" aria-label="Emoji"><input id="stext" type="text" maxlength="20" placeholder="Words" aria-label="Sticker words"></div>
+<div class="row"><select id="sshape" aria-label="Shape"><option value="circle">Circle</option><option value="square">Rounded square</option><option value="none">No background</option></select><input id="scolour" type="color" value="#6a35e8" aria-label="Colour"></div>
+<div class="row"><label class="btn" role="button">Add photo<input id="sphoto" type="file" accept="image/*"></label><button id="sclear">Remove photo</button></div>
+<div class="row"><button id="ssend" class="pri">Send sticker</button><button id="ssave">Save</button></div>
+<b>Sounds</b>
+<div id="sounds" class="row four"></div>
+<div class="row"><select id="nvoice" aria-label="Voice effect"><option value="1">My voice</option><option value="1.5">Chipmunk</option><option value="0.7">Deep</option></select><button id="nrec">🎤 Record voice</button></div>
+<div id="nname" class="hint">Tap a sound or record one.</div>
+<div class="row"><button id="nsend" class="pri" disabled>Send sound</button><button id="nsave" disabled>Save</button></div>
+</div>
+<div data-sub="convert">
+<div class="row"><label class="btn pri" role="button">Choose file<input id="cfile" type="file" accept="video/*,audio/*,image/*"></label><select id="cformat" aria-label="New format"></select></div>
+<div id="cname" class="hint">Change video, sound or pictures to another format or size.</div>
+<div class="row"><select id="csize" aria-label="Size"><option value="0">Same size</option><option value="3840">4K</option><option value="1920">1080p</option><option value="1280">720p</option><option value="640">360p</option><option value="426">240p</option></select>
+<select id="cquality" aria-label="Quality"><option value="low">Small file</option><option value="medium" selected>Medium</option><option value="high">High quality</option></select>
+<select id="cvol" aria-label="Loudness"><option value="0.5">Quieter</option><option value="1" selected>Same loudness</option><option value="1.5">Louder</option><option value="2">Loudest</option></select></div>
+<label class="s"><input id="csing" type="checkbox"> Remove singing (stereo songs, save as MP3/WAV)</label>
+<div class="row"><button id="cgo" class="pri" disabled>Convert</button></div>
+</div>
+<div data-sub="wall" hidden>
+<div class="row"><label class="btn" role="button">Choose picture<input id="wfile" type="file" accept="image/*"></label><button id="wframe">Use video frame</button></div>
+<div id="wname" class="hint">No picture chosen: a colour design is used.</div>
+<div class="row"><select id="wmotion" aria-label="Motion"><option value="zoom">Slow zoom</option><option value="snow">Snow</option><option value="bubbles">Bubbles</option><option value="waves">Waves</option></select></div>
+<div class="row"><button id="wstill" class="pri">Still wallpaper</button><button id="wlive" class="pri">Moving wallpaper</button></div>
+<div class="hint">After saving, open it in your Gallery and look for “Set as wallpaper”. Moving wallpapers only work if your phone allows video there.</div>
+<canvas id="wview" hidden></canvas>
+</div>
+<div data-sub="dj" hidden>
+<div class="row"><label class="btn" role="button">Song A<input id="dfileA" type="file" accept="audio/*,video/*"></label><button id="dplayA" class="pri">▶ Play A</button><button id="dloopA" aria-pressed="false">Loop</button></div>
+<div id="dnameA" class="hint">No song.</div>
+<label class="s"><span>Volume A</span><input id="dvolA" type="range" min="0" max="2" step="0.05" value="1"></label>
+<label class="s"><span>Speed A</span><input id="dspeedA" type="range" min="0.5" max="1.5" step="0.01" value="1"></label>
+<label class="s"><span>Bass A</span><input id="dbassA" type="range" min="-20" max="15" step="1" value="0"></label>
+<label class="s"><span>A ↔ B</span><input id="dcross" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+<div class="row"><button id="drec">● Record mix</button></div>
+<div class="row"><label class="btn" role="button">Song B<input id="dfileB" type="file" accept="audio/*,video/*"></label><button id="dplayB" class="pri">▶ Play B</button><button id="dloopB" aria-pressed="false">Loop</button></div>
+<div id="dnameB" class="hint">No song.</div>
+<label class="s"><span>Volume B</span><input id="dvolB" type="range" min="0" max="2" step="0.05" value="1"></label>
+<label class="s"><span>Speed B</span><input id="dspeedB" type="range" min="0.5" max="1.5" step="0.01" value="1"></label>
+<label class="s"><span>Bass B</span><input id="dbassB" type="range" min="-20" max="15" step="1" value="0"></label>
+</div>
+<div data-sub="vj" hidden>
+<canvas id="vscreen" width="640" height="360" aria-label="VJ screen"></canvas>
+<div class="row four"><button data-vj="bars" aria-pressed="true">Bars</button><button data-vj="rings" aria-pressed="false">Rings</button><button data-vj="tunnel" aria-pressed="false">Tunnel</button><button data-vj="stars" aria-pressed="false">Stars</button></div>
+<label class="s"><span>Colour</span><input id="vhue" type="range" min="0" max="360" value="260"></label>
+<input id="vwords" type="text" maxlength="40" placeholder="Words on screen" aria-label="Words on screen">
+<div class="row"><label class="btn" role="button">Background<input id="vfile2" type="file" accept="video/*,image/*"></label><button id="vclear">No background</button></div>
+<div class="row"><button id="vfull">Full screen</button><button id="vrec">● Record show</button></div>
+<div class="hint">The visuals move to the music playing in DJ.</div>
+</div>
+</div>
+<div data-panel="style" hidden>
+<div class="row"><button data-theme="beige">Beige</button><button data-theme="white">White</button><button data-theme="dark">Dark</button><button data-theme="green">Green</button><button data-theme="blue">Blue</button><button data-theme="pink">Pink</button><button data-theme="gold">Gold</button></div>
+<label class="s"><span>Page colour</span><input id="y-page" type="color"></label>
+<label class="s"><span>Button colour</span><input id="y-card" type="color"></label>
+<label class="s"><span>Main colour</span><input id="y-accent" type="color"></label>
+<label class="s"><span>Button shape</span><select id="y-shape"><option value="2">Square</option><option value="10">Rounded</option><option value="24">Round</option></select></label>
+<label class="s"><span>Button size</span><select id="y-size"><option value="34">Small</option><option value="40">Normal</option><option value="50">Big</option></select></label>
+<label class="s"><span>Writing size</span><select id="y-font"><option value="12">Small</option><option value="14">Normal</option><option value="17">Big</option></select></label>
+<label class="s"><span>Tabs per row</span><select id="y-cols"><option value="6">Six</option><option value="4">Four</option></select></label>
+<label class="s"><span>Video size</span><select id="y-preview"><option value="18">Small</option><option value="28">Normal</option><option value="38">Big</option></select></label>
+<div class="row"><button id="yreset">Reset look</button><button id="yupdate" class="pri">Check for update</button></div>
+<div id="yversion" class="hint"></div>
+</div>
+<div data-panel="export" hidden>
+<div class="row"><select id="ratio" aria-label="Shape"><option value="16:9">16:9 YouTube</option><option value="9:16">9:16 TikTok</option><option value="1:1">1:1 Square</option></select>
+<select id="res" aria-label="Quality"><option value="240">240p</option><option value="360">360p</option><option value="720" selected>720p</option><option value="1080">1080p</option><option value="1440">2K</option><option value="2160">4K</option></select>
+<button id="export" class="pri">Export</button><button id="fast">⚡ Fast export (WebM)</button></div>
+<div id="result"></div>
+<div class="row"><button id="clear">New project</button></div>
+</div>
+</div>
+</main><script type="module" src="main.js"></script></body></html>
